@@ -4,16 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>영화 추천 시연</title>
+<meta name="claude:search" content="TEAM D 데이터과학 팀 프로젝트의 영화 추천 시연 페이지. 본 영화에 별점을 주면 최종 모델인 히스토그램 그래디언트 부스팅이 미평가 영화의 예상 평점을 계산해 상위 5편을 보여 준다. 빨간 극장 띠 아래 영화 별점 카드와 노란 영화표 모양의 추천 목록, 모델 성능 표가 있다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday: a class demo you play yourself, honest about what the model can and cannot do
-   IDEA a cinema box office: you hand in your ratings at the counter, five admission tickets come back
-   PICTURE the ticket stack on the right, re-issued live as you rate; the rating wall on the left
-   COLOUR white ground, ink, cinema-seat red band, mustard ticket paper, teal for the genre filter
-   TYPE Black Han Sans for poster lettering + Noto Sans KR for text
-   LAYOUT red band (title, three steps); rating wall left, sticky tickets right; phone: title, tickets bar, wall, tickets */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#16080b);--ink:light-dark(#1a0f12,#f6eeee);--mute:light-dark(#6b5a5e,#b9a7aa);
 --red:light-dark(#b5121b,#8e0e17);--red2:light-dark(#d9323b,#c22a33);--onred:#fff6f2;
@@ -93,6 +88,17 @@ main .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:
 .cell.dup{background:var(--red)}.cell.uni{background:var(--teal)}
 .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin-top:10px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.res .scroll{overflow-x:auto}
+.res table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+.res th,.res td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.res th:first-child,.res td:first-child{text-align:left}
+.res thead th{font-size:13px;color:var(--mute);font-weight:500}
+.res tr.best td{font-weight:700;color:var(--red)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.fig b{display:block;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(28px,3.4vw,38px);line-height:1.1;color:var(--red)}
+.fig span{font-size:14px;color:var(--mute)}
+@media(max-width:600px){.figs{grid-template-columns:minmax(0,1fr)}}
 .notes{font-size:14px;color:var(--mute)}
 .notes p{margin:6px 0;max-width:82ch}
 #check{font-weight:700}
@@ -105,18 +111,18 @@ main .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:
 <header class="top band">
   <div class="wrap head">
     <div>
-      <h1>내가 고른 영화로 받는 추천 다섯 편</h1>
-      <p class="lede">본 영화에 별점을 주면, Team D의 최종 모델(히스토그램 그래디언트 부스팅)이 이 브라우저 안에서 바로 계산해 아직 안 본 영화의 TOP 5를 뽑습니다.</p>
+      <h1>사용자 영화 취향 기반 맞춤형 영화 추천</h1>
+      <p class="lede">본 영화에 별점을 주면 최종 모델인 히스토그램 그래디언트 부스팅이 아직 평가하지 않은 영화의 예상 평점을 계산해 상위 5편을 추천한다. TEAM D 데이터과학 팀 프로젝트 시연.</p>
     </div>
     <ol class="steps">
-      <li><b>1</b><span>본 영화에 별점을 줍니다 (3편 이상)</span></li>
-      <li><b>2</b><span>내 평균과 좋아하는 장르가 계산됩니다</span></li>
-      <li><b>3</b><span>모델 점수만 / 장르 필터를 비교해 봅니다</span></li>
+      <li><b>1</b><span>본 영화에 별점을 준다 (3편 이상)</span></li>
+      <li><b>2</b><span>평가한 영화를 빼고 예상 평점을 계산한다</span></li>
+      <li><b>3</b><span>예상 평점이 높은 다섯 편을 고른다</span></li>
     </ol>
   </div>
 </header>
 
-<p class="load" id="loading">모델과 영화 목록을 불러오는 중…</p>
+<p class="load" id="loading">모델과 영화 목록을 불러오는 중</p>
 
 <main class="band" id="app" hidden>
   <div class="wrap grid">
@@ -131,11 +137,11 @@ main .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:
       <div class="cards" id="cards"></div>
     </section>
     <aside class="side">
-      <h2>나의 TOP 5</h2>
+      <h2>추천 다섯 편</h2>
       <div class="me" id="me"></div>
       <div class="tog" role="group" aria-label="추천 방식">
-        <button type="button" id="m-plain" data-m="plain" aria-pressed="true">모델 점수만</button>
-        <button type="button" id="m-filtered" data-m="filtered" aria-pressed="false">장르 필터 적용</button>
+        <button type="button" id="m-plain" data-m="plain" aria-pressed="true">예상 평점순</button>
+        <button type="button" id="m-filtered" data-m="filtered" aria-pressed="false">선호 장르만</button>
       </div>
       <p class="note" id="note"></p>
       <ol class="tix" id="tix"></ol>
@@ -145,22 +151,43 @@ main .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:
 
 <section class="cmp band" id="cmpBand" hidden>
   <div class="wrap">
-    <h2>왜 장르 필터가 필요한가: 실제 사용자 6명의 TOP 5</h2>
+    <h2>사용자별 장르 선호를 반영하면: 개발 사용자 6명의 TOP 5</h2>
     <p class="sub" id="cmpSub"></p>
     <div class="cmpgrid">
       <div><h3 id="cmpA"></h3><div id="gridA"></div></div>
       <div><h3 id="cmpB"></h3><div id="gridB"></div></div>
     </div>
-    <div class="legend"><span><i style="background:var(--red)"></i>다른 사용자에게도 나온 영화</span><span><i style="background:var(--teal)"></i>이 사용자에게만 나온 영화</span></div>
+    <div class="legend"><span><i style="background:var(--red)"></i>다른 사용자에게도 추천된 영화</span><span><i style="background:var(--teal)"></i>이 사용자에게만 추천된 영화</span></div>
+  </div>
+</section>
+
+<section class="band res">
+  <div class="wrap">
+    <h2 class="disp" style="font-size:clamp(24px,2.8vw,32px);margin:0 0 6px">최종 테스트에서 부스팅의 RMSE는 0.935점이었다</h2>
+    <p class="sub">확정한 부스팅을 개발 평점 1,731,628건으로 다시 학습한 뒤 테스트 432,908건에서 한 번 평가했다.</p>
+    <div class="figs">
+      <div class="fig"><b>0.935점</b><span>최종 테스트 RMSE</span></div>
+      <div class="fig"><b>0.710점</b><span>최종 테스트 MAE</span></div>
+      <div class="fig"><b>8.3%</b><span>평균 기준선(RMSE 1.020점)보다 낮은 RMSE</span></div>
+    </div>
+    <h3 style="margin:0 0 4px;font-size:16px">다섯 구간에서 1위인 부스팅을 추천 모델로 골랐다</h3>
+    <p class="sub">시간순 5개 폴드의 평균(CV)과 개발 검증 5,000건의 평점 예측 오차(점)</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>모델</th><th>CV RMSE</th><th>CV MAE</th><th>개발 검증 RMSE</th></tr></thead>
+        <tbody id="t1"></tbody>
+      </table>
+    </div>
   </div>
 </section>
 
 <footer class="band notes">
   <div class="wrap">
-    <p><b>모델</b> · 6주차 노트북에서 고른 설정(학습률 0.0328, 최대 잎 6, 트리 176)으로 개발 학습 <span id="rows"></span>건을 다시 학습한 트리 176개를 그대로 옮겨 와 이 페이지에서 계산합니다. 개발 검증 RMSE 0.9786 (평균 기준선 1.0544).</p>
-    <p><b>내 평점이 들어가는 곳</b> · 모델 입력 중 사용자 특성은 평가 수(log), 평균 평점, 이력 여부 세 가지입니다. 영화 쪽 특성(보정한 영화 평균, 평점 수, 개봉 연도, 상영 시간, 장르)은 <span id="cut"></span> 이전 기록으로 계산했습니다. 후보는 평점이 50개 이상인 영화 <span id="cand"></span>편 중 내가 평가하지 않은 영화입니다.</p>
-    <p><b>장르 필터</b> · 모델은 바꾸지 않습니다. 내가 2편 이상 평가한 장르 중 내 평균보다 가장 높게 준 장르가 들어간 영화만 남기고, 같은 예측 점수로 순위를 매깁니다. 그런 장르가 없으면 가장 높게 준 영화의 첫 장르를 씁니다.</p>
-    <p><b>확인</b> · <span id="check">검사 중</span> 봉인된 테스트 데이터는 쓰지 않았습니다. 데이터: MovieLens 32M과 Netflix 카탈로그.</p>
+    <p><b>시연 모델</b> · 최종 모델과 같은 설정(학습률 0.03276, 최대 잎 수 6개, 반복 176회)으로 개발 학습 <span id="rows"></span>건을 학습했다. 개발 검증 RMSE는 0.979점이다. 보고서의 최종 테스트 모델은 개발 평점 1,731,628건으로 다시 학습했으므로 예상 평점이 조금 다를 수 있다.</p>
+    <p><b>특성</b> · 26개 특성 중 사용자 특성은 과거 평점 평균, 과거 평가 수(log), 이력 유무다. 영화 특성(보정한 영화 평균, 평가 수, 개봉연도, 상영시간, 장르)은 <span id="cut"></span> 이전 개발 기록으로 계산했다. 후보는 평가가 50건 이상인 영화 <span id="cand"></span>편 중 사용자가 평가하지 않은 영화다.</p>
+    <p><b>선호 장르만</b> · 모델은 그대로다. 2편 이상 평가한 장르 중 평균보다 가장 높게 준 장르가 포함된 영화만 남겨 예상 평점순으로 정렬한다. 해당 장르가 없으면 가장 높게 준 영화의 첫 장르를 쓴다. 보고서의 다음 실험인 사용자별 장르 선호를 간단히 적용해 본 것으로, 보고서 결과에는 포함되지 않는다.</p>
+    <p><b>확인</b> · <span id="check">검사 중</span> 이 페이지는 테스트 데이터를 사용하지 않았다.</p>
+    <p><b>출처</b> · GroupLens Research, MovieLens 32M / Victor Soeiro, Netflix TV Shows and Movies (Kaggle) / TEAM D 최종 보고서와 04 최종 튜닝 노트북. 장정원 · 박준성 · 박재민 · 김지환, 한국교통대학교.</p>
   </div>
 </footer>
 
@@ -169,6 +196,7 @@ main .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:
 <script>
 {
 const PICK = [648, 1136, 231, 434, 356, 47, 293, 1213, 79132, 1653, 112175, 71264, 1721, 1307, 185, 288, 1347, 1499, 485, 261, 7147, 60074, 1222, 116797, 7458, 1619, 5464, 5785, 99114, 303, 49272, 2694];
+const T1 = [["부스팅", "0.916", "0.706", "0.979"], ["랜덤 포레스트", "0.929", "0.721", "0.985"], ["MLP", "0.936", "0.719", "1.012"], ["KNN", "0.969", "0.756", "1.015"], ["평균 기준선", "1.009", "0.797", "1.054"]];
 const KO = {action:"액션",animation:"애니메이션",comedy:"코미디",crime:"범죄",documentation:"다큐",drama:"드라마",european:"유럽",family:"가족",fantasy:"판타지",history:"역사",horror:"공포",music:"음악",romance:"로맨스",scifi:"SF",sport:"스포츠",thriller:"스릴러",war:"전쟁",western:"서부극",reality:"리얼리티"};
 const ko = g => KO[g] || g;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -219,8 +247,8 @@ function renderCards() {
     const r = ratings[m.id] || 0;
     return `<div class="card ${r ? "rated" : ""}"><b>${esc(m.t)}</b><span class="m">${m.y ? esc(m.y) + " · " : ""}${m.g.slice(0, 3).map(ko).map(esc).join(", ")}</span>
       <div class="stars" role="group" aria-label="${esc(m.t)} 별점">${[1,2,3,4,5].map(k => `<button type="button" class="st ${k <= r ? "on" : ""}" data-id="${m.id}" data-k="${k}" aria-label="${k}점" aria-pressed="${k === r}">★</button>`).join("")}</div></div>`;
-  }).join("") : `<p class="empty">'${esc(query)}'와 맞는 영화가 후보 ${M.movies.length}편 중에 없어요.</p>`;
-  $("wallSub").textContent = `${Object.keys(ratings).length}편 평가함 · 같은 별을 다시 누르면 지워집니다.${q ? "" : " 검색하면 후보 " + M.movies.length + "편 전체에서 찾을 수 있어요."}`;
+  }).join("") : `<p class="empty">'${esc(query)}'와 맞는 영화가 후보 ${M.movies.length}편 중에 없다.</p>`;
+  $("wallSub").textContent = `${Object.keys(ratings).length}편 평가 · 같은 별을 다시 누르면 지워진다.${q ? "" : " 영문 제목으로 검색하면 후보 " + M.movies.length + "편에서 찾을 수 있다."}`;
 }
 
 function renderSide() {
@@ -229,24 +257,24 @@ function renderSide() {
   if (p.n < 3) {
     $("me").innerHTML = `<p>평가한 영화 ${p.n}편</p>`;
     $("note").textContent = "";
-    $("tix").innerHTML = `<li class="wait"><b>${3 - p.n}편 더</b>별점을 주면 추천이 나와요</li>`;
+    $("tix").innerHTML = `<li class="wait"><b>${3 - p.n}편 더</b>평가하면 추천이 나온다</li>`;
     return;
   }
   const max = Math.max(0.5, ...p.genres.slice(0, 3).map(g => Math.abs(g.lift)));
-  $("me").innerHTML = `<p>평가 ${p.n}편 · 내 평균 <b>${p.mean.toFixed(2)}</b>점 · 좋아하는 장르 <b>${esc(ko(p.fav))}</b></p>` +
+  $("me").innerHTML = `<p>평가 ${p.n}편 · 평균 <b>${p.mean.toFixed(2)}</b>점 · 선호 장르 <b>${esc(ko(p.fav))}</b></p>` +
     p.genres.slice(0, 3).map((g, i) => `<div class="bar ${g.g === p.fav ? "top1" : ""}"><span>${esc(ko(g.g))}</span><div class="track"><div class="fill" style="width:${Math.max(4, Math.abs(g.lift) / max * 100).toFixed(0)}%"></div></div><em>${g.lift >= 0 ? "+" : ""}${g.lift.toFixed(2)}</em></div>`).join("");
   const pred = predictAll(p.n, p.mean);
   let pool = M.movies.map((m, i) => ({m, s: pred[i]})).filter(o => !(o.m.id in ratings));
   if (mode === "filtered") pool = pool.filter(o => o.m.g.includes(p.fav));
   const top = pool.sort((a, b) => b.s - a.s).slice(0, 5);
   $("note").textContent = mode === "plain"
-    ? "예측 평점이 높은 순서 그대로예요. 내 평균만 반영돼서, 누가 해도 비슷한 영화가 위로 옵니다."
-    : `'${ko(p.fav)}' 장르가 들어간 영화만 남기고 같은 예측 점수로 순위를 매겼어요.`;
+    ? "예상 평점이 높은 순서다. 사용자 특성은 평점 평균, 평가 수, 이력 유무뿐이라 사용자가 달라도 비슷한 영화가 위에 온다."
+    : `‘${ko(p.fav)}’ 장르가 포함된 영화만 남겨 예상 평점순으로 정렬했다.`;
   $("tix").innerHTML = top.length ? top.map((o, i) => `<li class="tk"><div class="rank">${i + 1}</div>
-      <div class="info"><b>${esc(o.m.t)}</b><div class="meta">${o.m.y ? esc(o.m.y) + " · " : ""}평점 ${esc(o.m.n.toLocaleString("ko-KR"))}개, 평균 ${esc(o.m.avg.toFixed(2))}</div>
+      <div class="info"><b>${esc(o.m.t)}</b><div class="meta">${o.m.y ? esc(o.m.y) + " · " : ""}평가 ${esc(o.m.n.toLocaleString("ko-KR"))}건 · 평균 ${esc(o.m.avg.toFixed(2))}점</div>
       <div class="chips">${o.m.g.slice(0, 4).map(g => `<span class="chip ${mode === "filtered" && g === p.fav ? "hit" : ""}">${esc(ko(g))}</span>`).join("")}</div></div>
-      <div class="score"><b>${o.s.toFixed(2)}</b><span>예측 평점</span></div></li>`).join("")
-    : `<li class="wait">이 장르의 후보를 이미 다 평가했어요.</li>`;
+      <div class="score"><b>${o.s.toFixed(2)}</b><span>예상 평점</span></div></li>`).join("")
+    : `<li class="wait">이 장르의 후보를 모두 평가했다.</li>`;
 }
 
 function render() { renderCards(); renderSide(); save(); }
@@ -256,9 +284,9 @@ function renderCmp() {
   const C = {plain: counts("plain"), filtered: counts("filtered")};
   const grid = key => D.users.map(u => `<div class="row"><span>${esc(u.userId)}</span>${u[key].map(m => `<div class="cell ${C[key].get(m.title) > 1 ? "dup" : "uni"}" title="${esc(m.title)}">${esc(m.title)}</div>`).join("")}</div>`).join("");
   $("gridA").innerHTML = grid("plain"); $("gridB").innerHTML = grid("filtered");
-  $("cmpA").innerHTML = `<span>${esc(D.meta.distinctPlain)}편</span>모델 점수만`;
-  $("cmpB").innerHTML = `<span>${esc(D.meta.distinctFiltered)}편</span>장르 필터 적용`;
-  $("cmpSub").textContent = `개발 데이터에서 이력이 있는 사용자 ${D.users.length}명 × 5칸 = ${D.meta.slots}칸에 나온 서로 다른 영화 수입니다. 6주차 특성 중요도에서 영화 평균의 영향이 압도적이라, 점수만으로 고르면 고평점 인기작이 반복됩니다.`;
+  $("cmpA").innerHTML = `<span>${esc(D.meta.distinctPlain)}편</span>예상 평점순`;
+  $("cmpB").innerHTML = `<span>${esc(D.meta.distinctFiltered)}편</span>선호 장르만`;
+  $("cmpSub").textContent = `평가 이력이 있는 개발 사용자 ${D.users.length}명의 추천 ${D.meta.slots}칸에 나온 서로 다른 영화 수다. 순열 중요도에서 보정한 영화 평균의 영향(+0.116점)이 가장 커서, 예상 평점순으로만 고르면 같은 인기작이 반복된다.`;
   $("cmpBand").hidden = false;
 }
 
@@ -268,7 +296,7 @@ function selfCheck() {
     const p = predictAll(c.n, c.mean);
     c.idx.forEach((i, k) => { worst = Math.max(worst, Math.abs(p[i] - c.pred[k])); });
   }
-  $("check").textContent = worst < 1e-4 ? `이 페이지의 계산이 파이썬(scikit-learn) 예측과 일치합니다 (최대 차이 ${worst.toExponential(1)}).` : `주의: 파이썬 예측과 ${worst.toFixed(4)}점 차이가 납니다.`;
+  $("check").textContent = worst < 1e-4 ? `영화 ${M.movies.length}편, 사용자 유형 ${M.checks.length}가지에서 브라우저 계산과 scikit-learn 예측이 일치했다(최대 차이 ${worst.toExponential(1)}).` : `주의: scikit-learn 예측과 최대 ${worst.toFixed(4)}점 차이가 난다.`;
 }
 
 $("cards").addEventListener("click", e => {
@@ -294,7 +322,8 @@ Promise.resolve().then(() => [JSON.parse($("model-data").textContent), JSON.pars
   $("cut").textContent = M.cutoff; $("cand").textContent = M.movies.length;
   $("loading").hidden = true; $("app").hidden = false;
   render(); renderCmp(); selfCheck();
-}).catch(err => { $("loading").textContent = "모델 데이터를 읽지 못했어요: " + err.message; });
+  $("t1").innerHTML = T1.map((r, i) => `<tr class="${i ? "" : "best"}">${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+}).catch(err => { $("loading").textContent = "모델 데이터를 읽지 못했다: " + err.message; });
 }
 </script>
 </body>
